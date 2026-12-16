@@ -53,7 +53,7 @@ key press ─▶ Shortcuts (keymap)  ─▶  Intent (abstract command)
 npm i intentio      # or: pnpm add intentio / yarn add intentio
 ```
 
-React 17+ (peer dependency). ~2 KB min+gzip, zero runtime deps.
+React 18+ (peer dependency). ~2 KB min+gzip, zero runtime deps.
 
 ## Quick start
 
