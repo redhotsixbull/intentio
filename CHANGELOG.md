@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.1.3
+
+Corrects the supported React range and refreshes the toolchain — no API changes.
+The emitted `dist/index.js` and `dist/index.cjs` are byte-identical to 0.1.2.
+
+- **Fixed: the peer range is `react >=18`, not `>=17`.** `useIntent` reads its
+  enabled state through `useSyncExternalStore`, which React 17 does not export —
+  so on 17 the first `useIntent` call threw a `TypeError`
+  (`useSyncExternalStore is not a function`). The range (and the
+  README's "React 17+") promised a version the code never ran on. Nothing that
+  worked stops working: a React 17 install now gets a peer warning at install
+  time instead of a crash at render time.
+- **React 19 is verified, and so is the floor.** Development and tests moved to
+  React 19, and CI now runs typecheck, tests and build twice: on the React the
+  lockfile pins, and on React 18 — the oldest version the peer range admits.
+- **New guards in `test/docs.test.ts`**, so the floor can't drift again:
+  `peerDependencies.react` must be a bare `>=N`, the README must state the same
+  `N`, and the CI matrix must have a leg that runs on `N`.
+- **Dev toolchain brought current**: Vite 6 → 8, Vitest 2 → 5, tsup 8 → 9,
+  TypeScript 5 → 6, jsdom 25 → 29, `@vitejs/plugin-react` 4 → 6. This clears
+  every `pnpm audit` advisory (24 → 0). All of them were in dev-only tooling —
+  the package has no runtime dependencies, so nothing installed from npm was
+  affected.
+- `vitest.config.ts` sets the JSX runtime through `oxc` instead of `esbuild`:
+  Vite 8 transforms with oxc and ignores the old option.
+- `tsconfig.json` lists `"types": ["node"]`: TypeScript 6 no longer picks up
+  `@types/*` packages implicitly, and `test/docs.test.ts` reads files from disk.
+- The type declarations are equivalent; only the closing export statement is
+  written differently (`export type { … }` on its own line), which is what
+  tsup 9 emits.
+
 ## 0.1.2
 
 Documentation hygiene — no API changes.

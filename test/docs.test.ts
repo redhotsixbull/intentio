@@ -75,3 +75,42 @@ describe('docs stay current', () => {
     ).toEqual([]);
   });
 });
+
+// `peerDependencies.react` owns the "oldest React we support" fact. Through
+// 0.1.2 it said `>=17`, and the README repeated "React 17+", while `useIntent`
+// imported `useSyncExternalStore` — an API React 17 doesn't have. The first
+// render threw on the oldest version the package claimed to support, and no
+// test could notice because the suite only ever ran on the installed React.
+describe('the React floor is stated once and actually run', () => {
+  const peerRange = (): string =>
+    (JSON.parse(read('package.json')).peerDependencies as Record<string, string>).react ?? '';
+  const floor = (): string | undefined => /^>=(\d+)$/.exec(peerRange())?.[1];
+
+  it('peerDependencies.react is a plain `>=N` floor', () => {
+    expect(
+      floor(),
+      `peerDependencies.react is "${peerRange()}" — keep it a bare \`>=N\` so the guards below can read the floor.`,
+    ).toBeDefined();
+  });
+
+  it('README states the same floor as package.json', () => {
+    const stated = /React (\d+)\+ \(peer dependency\)/.exec(read('README.md'))?.[1];
+
+    expect(
+      stated,
+      'The README Install section must say "React N+ (peer dependency)" with N matching peerDependencies.react.',
+    ).toBe(floor());
+  });
+
+  it('CI runs the suite on the floor', () => {
+    // A range is a claim; the matrix leg is what checks it. Anything `src`
+    // imports that the floor lacks fails that leg's typecheck or tests.
+    const matrix = /^\s*react:\s*\[([^\]]*)\]/m.exec(read('.github/workflows/ci.yml'))?.[1] ?? '';
+    const legs = matrix.split(',').map((leg) => leg.trim());
+
+    expect(
+      legs,
+      `The CI matrix (react: [${matrix}]) must include ${floor()}, the peerDependencies floor — otherwise nothing runs the code on the oldest React it claims to support.`,
+    ).toContain(floor());
+  });
+});

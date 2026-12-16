@@ -8,18 +8,35 @@ on:
 
 jobs:
   test:
+    name: test (react ${{ matrix.react }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # `lockfile` is the React that pnpm-lock.yaml pins — the newest major.
+        # The number is the `peerDependencies` floor: the oldest React the
+        # package claims to support, so the claim is run rather than assumed.
+        # `test/docs.test.ts` fails if the floor moves without this following.
+        react: [lockfile, 18]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 9
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Swap in React ${{ matrix.react }}
+        if: matrix.react != 'lockfile'
+        run: >-
+          pnpm add -D
+          react@${{ matrix.react }}
+          react-dom@${{ matrix.react }}
+          @types/react@${{ matrix.react }}
+          @types/react-dom@${{ matrix.react }}
       - name: Typecheck
         run: pnpm typecheck
       - name: Test
