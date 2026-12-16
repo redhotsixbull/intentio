@@ -12,6 +12,14 @@ The emitted `dist/index.js` and `dist/index.cjs` are byte-identical to 0.1.2.
   README's "React 17+") promised a version the code never ran on. Nothing that
   worked stops working: a React 17 install now gets a peer warning at install
   time instead of a crash at render time.
+- **Fixed: CommonJS TypeScript projects could not import the package under
+  `module: node16`.** `exports` had a single `types` entry shared by `import`
+  and `require`, pointing at the ESM declaration file, so a `require` resolved
+  ESM types and failed with TS1479 ("the referenced file is an ECMAScript
+  module and cannot be imported with 'require'"). Each condition now names its
+  own declarations — `index.d.ts` for `import`, `index.d.cts` for `require`,
+  which the build was already emitting. ESM, bundler and `nodenext` consumers
+  resolved correctly before and are unaffected.
 - **React 19 is verified, and so is the floor.** Development and tests moved to
   React 19, and CI now runs typecheck, tests and build twice: on the React the
   lockfile pins, and on React 18 — the oldest version the peer range admits.

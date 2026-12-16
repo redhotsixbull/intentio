@@ -114,3 +114,33 @@ describe('the React floor is stated once and actually run', () => {
     ).toContain(floor());
   });
 });
+
+// The package ships two builds, ESM and CommonJS, and `"type": "module"` makes
+// a bare `.d.ts` an *ESM* declaration. Through 0.1.2 `exports` had one shared
+// `types` entry pointing at it, so a CommonJS TypeScript project on
+// `module: node16` resolved ESM types for a `require` and failed with TS1479 —
+// while the `.d.cts` that tsup emits for exactly that case sat unused in dist.
+describe('each build resolves its own type declarations', () => {
+  type Condition = { types?: string; default?: string };
+  const root = (): Record<string, Condition | string> =>
+    (JSON.parse(read('package.json')).exports as Record<string, Record<string, Condition | string>>)['.'] ?? {};
+
+  it('`exports` has no shared top-level `types`', () => {
+    expect(
+      root().types,
+      'A `types` entry beside `import`/`require` applies to both and can only be right for one of them.',
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ['import', '.js', '.d.ts'],
+    ['require', '.cjs', '.d.cts'],
+  ])('`%s` pairs a %s build with %s types', (condition, runtimeExt, typesExt) => {
+    const entry = root()[condition] as Condition;
+
+    expect(entry?.default?.endsWith(runtimeExt), `exports["."].${condition}.default`).toBe(true);
+    expect(entry?.types?.endsWith(typesExt), `exports["."].${condition}.types`).toBe(true);
+    // `types` must come first: conditions are matched in order.
+    expect(Object.keys(entry)[0]).toBe('types');
+  });
+});
