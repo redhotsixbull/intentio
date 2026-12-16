@@ -1,0 +1,10 @@
+{
+  // The library on its own, as it ships: browser code with no ambient Node
+  // types, so `src/` can't silently lean on `process`, `Buffer` or
+  // `NodeJS.Timeout`. (In the full project the tests' typings — vitest's
+  // included — bring @types/node in for every file.) tsup builds the
+  // declarations from this config too.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src"]
+}
