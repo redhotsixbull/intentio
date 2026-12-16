@@ -84,7 +84,7 @@ describe('docs stay current', () => {
 describe('the React floor is stated once and actually run', () => {
   const peerRange = (): string =>
     (JSON.parse(read('package.json')).peerDependencies as Record<string, string>).react ?? '';
-  const floor = (): string | undefined => /^>=(\d+)$/.exec(peerRange())?.[1];
+  const floor = (): string | undefined => /^>=(\d+)(?:\.0){0,2}$/.exec(peerRange())?.[1];
 
   it('peerDependencies.react is a plain `>=N` floor', () => {
     expect(
@@ -105,8 +105,18 @@ describe('the React floor is stated once and actually run', () => {
   it('CI runs the suite on the floor', () => {
     // A range is a claim; the matrix leg is what checks it. Anything `src`
     // imports that the floor lacks fails that leg's typecheck or tests.
-    const matrix = /^\s*react:\s*\[([^\]]*)\]/m.exec(read('.github/workflows/ci.yml'))?.[1] ?? '';
-    const legs = matrix.split(',').map((leg) => leg.trim());
+    const ci = read('.github/workflows/ci.yml');
+    const matrix = /^\s*react:\s*\[([^\]]*)\]/m.exec(ci)?.[1] ?? '';
+    const legs = matrix.split(',').map((leg) => leg.trim().replace(/^['"]|['"]$/g, ''));
+
+    // The leg is only real if React is actually swapped in and the tests are
+    // told which major to expect (test/react-version.test.ts checks it).
+    expect(ci, 'CI must swap React in for the numbered legs').toMatch(
+      /pnpm add -D[\s\S]*react@\$\{\{ matrix\.react \}\}[\s\S]*react-dom@\$\{\{ matrix\.react \}\}/,
+    );
+    expect(ci, 'CI must pass EXPECT_REACT_MAJOR to the test step').toMatch(
+      /EXPECT_REACT_MAJOR:\s*\$\{\{ matrix\.react != 'lockfile' && matrix\.react \|\| '' \}\}/,
+    );
 
     expect(
       legs,
@@ -124,6 +134,24 @@ describe('each build resolves its own type declarations', () => {
   type Condition = { types?: string; default?: string };
   const root = (): Record<string, Condition | string> =>
     (JSON.parse(read('package.json')).exports as Record<string, Record<string, Condition | string>>)['.'] ?? {};
+
+  it('`exports` has exactly one subpath with exactly `import` and `require`', () => {
+    // A `default`/`browser`/`node` condition listed first would win over both
+    // and bring back the shared-declaration bug; a second subpath would need
+    // the same care. Changing either is fine — it should just be a decision.
+    const all = JSON.parse(read('package.json')).exports as Record<string, unknown>;
+    expect(Object.keys(all)).toEqual(['.']);
+    expect(Object.keys(root())).toEqual(['import', 'require']);
+  });
+
+  it('top-level main / module / types agree with `exports`', () => {
+    const pkg = JSON.parse(read('package.json')) as Record<string, string>;
+    const imp = root().import as Condition;
+    const req = root().require as Condition;
+    expect(pkg.main).toBe(req.default);
+    expect(pkg.module).toBe(imp.default);
+    expect(pkg.types).toBe(imp.types);
+  });
 
   it('`exports` has no shared top-level `types`', () => {
     expect(

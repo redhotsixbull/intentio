@@ -41,5 +41,11 @@ jobs:
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+        env:
+          # Checked by test/react-version.test.ts: a leg that claims a React
+          # major must actually be running it.
+          EXPECT_REACT_MAJOR: ${{ matrix.react != 'lockfile' && matrix.react || '' }}
       - name: Build
         run: pnpm build
+      - name: Check the built package
+        run: pnpm check:package

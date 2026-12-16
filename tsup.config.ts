@@ -7,4 +7,5 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   external: ['react'],
+  tsconfig: 'tsconfig.lib.json',
 });
